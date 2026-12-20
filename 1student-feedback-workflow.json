@@ -1,0 +1,596 @@
+{
+  "name": "Student Feedback Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "student-feedback",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f39f65aa-a30e-4b79-ad6f-3495493b527f",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst body = $input.first().json.body || {};\n\nconst studentName = String(body.studentName ?? \"\").trim();\nconst email = String(body.email ?? \"\").trim();\nconst courseName = String(body.courseName ?? \"\").trim();\nconst feedback = String(body.feedback ?? \"\").trim();\nconst rating = Number(body.rating);\n\nconst errors = [];\n\nif (!studentName) {\n  errors.push(\"Student name is required.\");\n}\n\nif (!email) {\n  errors.push(\"Email address is required.\");\n} else if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {\n  errors.push(\"Invalid email address.\");\n}\n\nif (!courseName) {\n  errors.push(\"Course name is required.\");\n}\n\nif (!Number.isInteger(rating) || rating < 1 || rating > 5) {\n  errors.push(\"Rating must be between 1 and 5.\");\n}\n\nif (!feedback) {\n  errors.push(\"Feedback message is required.\");\n}\n\nreturn [\n  {\n    json: {\n      valid: errors.length === 0,\n      errors,\n      studentName,\n      email,\n      courseName,\n      rating,\n      feedback,\n      submittedAt: new Date().toISOString()\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "e449826c-d8ad-41c7-a90b-df553417405f",
+      "name": "Validate Feedback"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "6ba71baf-7d6e-4236-a4c0-1230cb434c84",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "b49af01b-8b09-468b-b1d7-49a0b64c101e",
+      "name": "Is Feedback Valid?"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({\n  success: false,\n  message: \"Invalid feedback submission.\",\n  errors: $json.errors\n}) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        672,
+        96
+      ],
+      "id": "f06e8f04-e7f7-4db9-bf61-312e5e778098",
+      "name": "Invalid Feedback Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3a9216bb-7726-40b3-8ae5-e67bfa063333",
+              "leftValue": "={{ $json.rating }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "9b39bc70-dba7-457d-bbc5-4dadf56640b5",
+      "name": "Is Rating Low?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "43a930ea-02bf-4057-8d41-757e71553927",
+              "name": "priority",
+              "value": "High",
+              "type": "string"
+            },
+            {
+              "id": "8c0ac811-a1cf-4dee-9886-ef57d6809686",
+              "name": "status",
+              "value": "Requires Attention",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        -160
+      ],
+      "id": "00cf5a4e-8c3e-4a99-b28b-dfed0c539215",
+      "name": "Low Rating"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "2c2f90b1-f071-4bbd-918c-3ebf67affae8",
+              "name": "priority",
+              "value": "Normal",
+              "type": "string"
+            },
+            {
+              "id": "2794d657-5d4b-4288-b0b4-927750db1ac8",
+              "name": "status",
+              "value": "Received",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        896,
+        0
+      ],
+      "id": "f3596c73-3153-4d63-8a0a-339dd7d5c5be",
+      "name": "Normal Rating"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  success: true,\n  message: \"Feedback submitted successfully.\",\n  priority: $('Low Rating').item.json.priority,\n  status: $('Low Rating').item.json.status\n} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1536,
+        -160
+      ],
+      "id": "730b2c40-eb8e-428c-bc13-044aee60176c",
+      "name": "Successful Feedback Response"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ {\n  success: true,\n  message: \"Feedback submitted successfully.\",\n  priority: $json.priority,\n  status: $json.status\n} }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1536,
+        0
+      ],
+      "id": "248c02a7-3726-4650-ad81-b3ca8416f6c5",
+      "name": "Normal Feedback Response"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Feedback",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "studentName": "={{ $json.studentName }}",
+            "email": "={{ $json.email }}",
+            "courseName": "={{ $json.courseName }}",
+            "rating": "={{ $json.rating }}",
+            "feedback": "={{ $json.feedback }}",
+            "priority": "={{ $json.priority }}",
+            "status": "={{ $json.status }}",
+            "submiittedAt": "={{ $json.submittedAt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "studentName",
+              "displayName": "studentName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "courseName",
+              "displayName": "courseName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "feedback",
+              "displayName": "feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "submiittedAt",
+              "displayName": "submiittedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1104,
+        -160
+      ],
+      "id": "797cc23d-6489-43f4-b2f3-2721009adeba",
+      "name": "Store Low Rating Feedback"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Feedback",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "studentName": "={{ $json.studentName }}",
+            "email": "={{ $json.email }}",
+            "courseName": "={{ $json.courseName }}",
+            "rating": "={{ $json.rating }}",
+            "feedback": "={{ $json.feedback }}",
+            "priority": "={{ $json.priority }}",
+            "status": "={{ $json.status }}",
+            "submiittedAt": "={{ $json.submittedAt }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "studentName",
+              "displayName": "studentName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "courseName",
+              "displayName": "courseName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "feedback",
+              "displayName": "feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "priority",
+              "displayName": "priority",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "submiittedAt",
+              "displayName": "submiittedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "5db553e5-c19a-4d25-992a-161455d43909",
+      "name": "Store Normal Rating Feedback"
+    },
+    {
+      "parameters": {
+        "sendTo": "admin@example.com",
+        "subject": "Low Rating Alert – Student Feedback",
+        "emailType": "text",
+        "message": "=URGENT: Low Student Feedback Rating\n\nA student has submitted feedback that requires attention.\n\nStudent Name: {{ $('Low Rating').item.json.studentName }}\nEmail: {{ $('Low Rating').item.json.email }}\nCourse: {{ $('Low Rating').item.json.courseName }}\nRating: {{ $('Low Rating').item.json.rating }}/5\nFeedback: {{ $('Low Rating').item.json.feedback }}\nPriority: {{ $('Low Rating').item.json.priority }}\nStatus: {{ $('Low Rating').item.json.status }}\nSubmitted At: {{ $('Low Rating').item.json.submittedAt }}\n\nPlease review the feedback and take appropriate action.\n\nStudent Feedback Automation System",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        -160
+      ],
+      "id": "a2eb5028-0dac-43be-8205-b095217fa9ed",
+      "name": "Send Low Rating Email Alert"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Feedback": {
+      "main": [
+        [
+          {
+            "node": "Is Feedback Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Feedback Valid?": {
+      "main": [
+        [
+          {
+            "node": "Is Rating Low?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Invalid Feedback Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Rating Low?": {
+      "main": [
+        [
+          {
+            "node": "Low Rating",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normal Rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Low Rating": {
+      "main": [
+        [
+          {
+            "node": "Store Low Rating Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normal Rating": {
+      "main": [
+        [
+          {
+            "node": "Store Normal Rating Feedback",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Low Rating Feedback": {
+      "main": [
+        [
+          {
+            "node": "Send Low Rating Email Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store Normal Rating Feedback": {
+      "main": [
+        [
+          {
+            "node": "Normal Feedback Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Low Rating Email Alert": {
+      "main": [
+        [
+          {
+            "node": "Successful Feedback Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
